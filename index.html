@@ -94,7 +94,7 @@
 </head>
 <body>
 <main>
-  <div class="score">Score: <span id="score">0</span> · <span class="progress" id="progress">Loading…</span></div>
+  <div class="score">Score: <span id="score">0 / 0</span> · <span class="progress" id="progress">Loading…</span></div>
   <h1>GUESS THE YEAR</h1>
   <p class="rules">3 points for the exact year, 2 within 5 years, 1 within 10.</p>
 
@@ -165,8 +165,9 @@
   }
 
   const YEAR_MIN = 1960, YEAR_MAX = 2028;
-  let score = 0;
+  let score = 0, possible = 0; // possible = 3 points per guess made
   const scoreEl = document.getElementById('score');
+  const renderScore = () => { scoreEl.textContent = `${score.toLocaleString()} / ${possible.toLocaleString()}`; };
 
   // Google Sheet web app (see google_apps_script.gs). Leave '' to play without saving.
   const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwVHfeWF3tSsyWnMtvvFvC5qRwvqymg8VQsdEcxBthkA_qZ3ry37Xa4_Ejn-hj7Hvq4/exec';
@@ -187,7 +188,8 @@
       .then(d => {
         if (!d.ok) throw new Error(d.error || 'sheet error');
         score += d.total;
-        scoreEl.textContent = score;
+        possible += 3 * (d.played || 0);
+        renderScore();
         if (Array.isArray(d.ids)) d.ids.forEach(id => playedIds.add(id));
         else playedExtra = d.played || 0;
         renderProgress();
@@ -243,7 +245,8 @@
       const diff = Math.abs(+select.value - answer);
       const pts = diff === 0 ? 3 : diff <= 5 ? 2 : diff <= 10 ? 1 : 0;
       score += pts;
-      scoreEl.textContent = score;
+      possible += 3;
+      renderScore();
       playedIds.add(wikidata);
       renderProgress();
       select.disabled = submit.disabled = true;
