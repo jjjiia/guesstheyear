@@ -12,6 +12,7 @@
  *
  * The sheet needs a header row containing "wikidata_id" and "score" columns.
  * score is blank = never played; otherwise the points from the latest play (0-3).
+ * "date answered" gets the time of the latest play; the column is added if missing.
  */
 
 const SHEET_NAME = ''; // tab name; leave '' to use the first tab
@@ -27,7 +28,12 @@ function columns_(sheet) {
   const id = header.indexOf('wikidata_id') + 1;
   const score = header.indexOf('score') + 1;
   if (!id || !score) throw new Error('Header row needs "wikidata_id" and "score" columns');
-  return { id, score };
+  let answered = header.indexOf('date answered') + 1;
+  if (!answered) {
+    answered = header.length + 1;
+    sheet.getRange(1, answered).setValue('date answered');
+  }
+  return { id, score, answered };
 }
 
 function json_(obj) {
@@ -68,6 +74,7 @@ function doPost(e) {
       .createTextFinder(data.wikidata_id).matchEntireCell(true).findNext();
     if (!cell) return json_({ ok: false, error: 'movie not found' });
     sheet.getRange(cell.getRow(), cols.score).setValue(points);
+    sheet.getRange(cell.getRow(), cols.answered).setValue(new Date()).setNumberFormat('yyyy-mm-dd hh:mm:ss');
     return json_({ ok: true, row: cell.getRow() });
   } finally {
     lock.releaseLock();
