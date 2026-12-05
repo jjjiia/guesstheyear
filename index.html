@@ -145,7 +145,8 @@
   const now = new Date();
   const pad = n => String(n).padStart(2, '0');
   const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const MOVIES = (window.MOVIES || []).filter(m => m[1] && m[1] <= TODAY);
+  // Skip movies missing a director or cast.
+  const MOVIES = (window.MOVIES || []).filter(m => m[1] && m[1] <= TODAY && m[2] && m[3]);
   const split = s => (s ? s.split('|') : []);
 
   // On mobile, scale the title so it fills the full width of the page.
@@ -219,7 +220,10 @@
         score += d.total;
         possible += 3 * (d.played || 0);
         renderScore();
-        if (Array.isArray(d.ids)) d.ids.forEach(id => playedIds.add(id));
+        if (Array.isArray(d.ids)) {
+          const shown = new Set(MOVIES.map(m => m[6]));
+          d.ids.forEach(id => { if (shown.has(id)) playedIds.add(id); });
+        }
         else playedExtra = d.played || 0;
         renderProgress();
       })

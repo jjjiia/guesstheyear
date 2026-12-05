@@ -19,6 +19,9 @@ with open(src, newline="") as f:
         clean = lambda s: "|".join(x.strip() for x in s.split("|") if x.strip())
         if not (clean(r["directors"]) or clean(r["main_cast"]) or clean(r["genres"])):
             continue  # no clues to show in the game
+        rt = r.get("runtime_minutes", "")
+        if not rt or not 60 <= int(rt) < 300:
+            continue  # only feature-length films with a known runtime (60-299 min)
         rows.append([
             r["title"], r["us_release_date"], clean(r["directors"]), clean(r["main_cast"]),
             clean(r["genres"]), r["imdb_id"], r["wikidata_id"],

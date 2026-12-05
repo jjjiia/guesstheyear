@@ -6,6 +6,7 @@ Steps (each cached to data/cache/ so the script can be re-run / resumed):
   2. wbgetentities API (50 ids/request): full claims + labels. Unlike SPARQL this preserves
      statement order, which is the best available proxy for cast billing order.
   3. SPARQL (VALUES batches): English labels for every director / actor / genre id.
+  3b. SPARQL: runtime (duration, P2047) for every US film, converted to minutes.
   4. Write data/movies.csv, data/movies.json, data/cast.csv.
 
 Stdlib only. Usage: python3 fetch_movies.py
@@ -204,6 +205,42 @@ def ordered_unique(seq):
     return out
 
 
+# ---------- step 3b: runtimes ----------
+UNIT_MINUTES = {"Q7727": 1, "Q25235": 60, "Q11574": 1 / 60}  # minute, hour, second
+
+
+def fetch_runtimes():
+    """{film qid: runtime in minutes}. Uses the first non-deprecated duration with a time unit."""
+    path = os.path.join(CACHE, "runtimes.json")
+    if os.path.exists(path):
+        return json.load(open(path))
+    print("step 3b: fetching runtimes via SPARQL")
+    rows = sparql("""
+        SELECT ?f ?amount ?unit ?rank WHERE {
+          ?f wdt:P31 wd:Q11424 ; wdt:P495 wd:Q30 ; p:P2047 ?st .
+          ?st psv:P2047 [ wikibase:quantityAmount ?amount ; wikibase:quantityUnit ?unit ] ;
+              wikibase:rank ?rank .
+        }""")
+    best = {}  # prefer preferred-rank statements, then the longest (usually the theatrical cut)
+    for r in rows:
+        if r["rank"]["value"].endswith("DeprecatedRank"):
+            continue
+        mult = UNIT_MINUTES.get(qid(r["unit"]["value"]))
+        if not mult:
+            continue
+        mins = round(float(r["amount"]["value"]) * mult)
+        if mins <= 0:
+            continue
+        key = (r["rank"]["value"].endswith("PreferredRank"), mins)
+        f = qid(r["f"]["value"])
+        if f not in best or key > best[f]:
+            best[f] = key
+    out = {f: k[1] for f, k in best.items()}
+    json.dump(out, open(path, "w"))
+    print(f"  {len(out)} films with a runtime")
+    return out
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
     ids = film_ids()
@@ -214,6 +251,7 @@ def main():
         for p in ("P57", "P161", "P136"):
             need.update(s["v"] for s in e["claims"].get(p, []))
     labels = fetch_labels(need)
+    runtimes = fetch_runtimes()
     L = lambda q: labels.get(q) or q
 
     movies, cast_rows = [], []
@@ -237,6 +275,7 @@ def main():
             "directors": [L(q) for q in directors],
             "main_cast": [L(q) for q in cast[:MAIN_CAST_N]],
             "cast_count": len(cast),
+            "runtime_minutes": runtimes.get(fid),
             "genres": [L(q) for q in genres],
             "imdb_id": imdb,
         })
@@ -261,7 +300,8 @@ def main():
     print("us_release_source:", dict(Counter(m["us_release_source"] for m in movies)))
     print("with director:", sum(bool(m["directors"]) for m in movies),
           "| with cast:", sum(bool(m["main_cast"]) for m in movies),
-          "| with genre:", sum(bool(m["genres"]) for m in movies))
+          "| with genre:", sum(bool(m["genres"]) for m in movies),
+          "| with runtime:", sum(bool(m["runtime_minutes"]) for m in movies))
 
 
 if __name__ == "__main__":
