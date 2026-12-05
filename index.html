@@ -4,22 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guess the Year</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f7f5f0;
-    --fg: #000000;
-    --muted: #000000;
-    --btn: #ffffff;
-    --btn-border: #000000;
-    --btn-hover: #efeae0;
-    --accent: #000000;
+    /* palette from the Albers-style square: blue ground, pink frame, red center, plus white */
+    --blue: #4F6AD1;
+    --pink: #D4566E;
+    --red: #D03A2B;
+    --white: #FFFFFF;
+    --bg: var(--white);
+    --fg: var(--blue);
+    --muted: var(--blue);
+    --btn: var(--white);
+    --btn-border: var(--blue);
+    --btn-hover: var(--white);
+    --accent: var(--blue);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--fg);
-    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 16px/1.4 "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
   main {
     max-width: 600px;
@@ -28,10 +36,14 @@
   }
   h1 {
     margin: 0 0 16px;
-    font-size: 2rem;
-    letter-spacing: -0.02em;
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
   }
+  .rules { margin: -8px 0 24px; font-size: 0.9rem; }
   section { margin-bottom: 40px; }
+  section.just-play { margin-top: -24px; }
   h2 {
     margin: 0 0 12px;
     font-size: 0.8rem;
@@ -43,44 +55,48 @@
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
   button {
     font: inherit;
-    color: inherit;
+    color: var(--blue);
+    font-weight: 600;
     background: var(--btn);
     border: 1px solid var(--btn-border);
     border-radius: 0;
-    padding: 8px 16px;
+    padding: 4px 10px;
+    font-size: 0.875rem;
     cursor: pointer;
     transition: background 0.15s;
   }
-  button:hover { background: var(--btn-hover); }
+  button:hover { border-color: var(--pink); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  button.selected { background: #000; color: #fff; }
-  .score { position: fixed; top: 16px; right: 16px; border: 1px solid #000; background: #fff; padding: 8px 16px; font-weight: 600; }
-  @media (max-width: 1100px) { main { padding-top: 64px; } } /* keep score box clear of buttons */
+  button.selected { color: var(--red); border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+  .score { margin: 0 0 8px; font-size: 0.8rem; color: var(--red); text-align: left; }
   #result .guess { display: flex; gap: 8px; margin: 0 0 8px; }
-  #result select { font: inherit; color: #000; background: #fff; border: 1px solid #000; border-radius: 0; padding: 8px; }
+  #result select { font: inherit; color: var(--red); background: var(--white); border: 1px solid var(--red); border-radius: 0; padding: 4px 8px; font-size: 0.875rem; }
   #result button:disabled, #result select:disabled { opacity: 0.5; cursor: default; }
-  #result .feedback { margin: 0 0 16px; font-weight: 600; min-height: 1.4em; }
-  #result { border: 1px solid #000; background: #fff; padding: 20px; }
+  #result .feedback { margin: 0 0 16px; font-weight: 600; min-height: 1.4em; color: var(--red); }
+  #result { border: 0; background: var(--white); color: var(--red); padding: 0; }
+  #result button { color: var(--red); border-color: var(--red); }
+  #result button:focus-visible { outline-color: var(--red); }
   #result[hidden] { display: none; }
   #result h3 { margin: 0 0 16px; font-size: 1.5rem; }
   #result .date { margin: 0 0 16px; }
   #result dl { margin: 0 0 16px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
-  #result dt { font-weight: 600; }
+  #result dt { font-weight: 600; color: var(--red); }
   #result dd { margin: 0; }
-  #result .reveal { border: 0; padding: 0; background: none; text-decoration: underline; cursor: pointer; }
+  #result .reveal { border: 0; padding: 0; background: none; color: var(--red); font-weight: 400; text-decoration: underline; cursor: pointer; }
   #result .reveal:hover { background: none; }
-  #result .links a { color: #000; margin-right: 16px; }
+  #result .links a { color: var(--red); margin-right: 16px; }
   #result .pool { margin: 16px 0 0; font-size: 0.8rem; }
 </style>
 </head>
 <body>
-<div class="score">Score: <span id="score">0</span></div>
 <main>
-  <h1>Guess the Year</h1>
+  <div class="score">Score: <span id="score">0</span> · <span class="progress" id="progress">Loading…</span></div>
+  <h1>GUESS THE YEAR</h1>
+  <p class="rules">3 points for the exact year, 2 within 5 years, 1 within 10.</p>
 
   <section>
     <h2>Pick a genre</h2>
@@ -107,7 +123,7 @@
     </div>
   </section>
 
-  <section>
+  <section class="just-play">
     <h2>Or</h2>
     <button id="play">Just play</button>
   </section>
@@ -152,6 +168,47 @@
   let score = 0;
   const scoreEl = document.getElementById('score');
 
+  // Google Sheet web app (see google_apps_script.gs). Leave '' to play without saving.
+  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwVHfeWF3tSsyWnMtvvFvC5qRwvqymg8VQsdEcxBthkA_qZ3ry37Xa4_Ejn-hj7Hvq4/exec';
+
+  // Progress: movies played (from the sheet + this session) out of all playable movies.
+  const progressEl = document.getElementById('progress');
+  const playedIds = new Set();
+  let playedExtra = 0; // fallback when the sheet doesn't return ids (old script version)
+  const renderProgress = () => {
+    const n = playedIds.size + playedExtra, total = MOVIES.length;
+    const pct = total ? (100 * n / total) : 0;
+    progressEl.textContent = `${n.toLocaleString()} / ${total.toLocaleString()} played (${pct < 1 && n ? pct.toFixed(2) : pct.toFixed(1)}%)`;
+  };
+
+  if (SHEET_URL) {
+    fetch(SHEET_URL)
+      .then(r => r.json())
+      .then(d => {
+        if (!d.ok) throw new Error(d.error || 'sheet error');
+        score += d.total;
+        scoreEl.textContent = score;
+        if (Array.isArray(d.ids)) d.ids.forEach(id => playedIds.add(id));
+        else playedExtra = d.played || 0;
+        renderProgress();
+      })
+      .catch(err => {
+        console.warn('Could not load score from sheet', err);
+        progressEl.textContent = 'Sheet not loaded';
+      });
+  } else {
+    renderProgress();
+  }
+
+  function saveToSheet(wikidata_id, points) {
+    if (!SHEET_URL) return Promise.resolve();
+    return fetch(SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight
+      body: JSON.stringify({ wikidata_id, points }),
+    }).then(r => r.json());
+  }
+
   function show(m, poolSize) {
     const [title, date, directors, cast, genres, imdb, wikidata] = m;
     result.replaceChildren();
@@ -187,9 +244,14 @@
       const pts = diff === 0 ? 3 : diff <= 5 ? 2 : diff <= 10 ? 1 : 0;
       score += pts;
       scoreEl.textContent = score;
+      playedIds.add(wikidata);
+      renderProgress();
       select.disabled = submit.disabled = true;
       feedback.textContent = (diff === 0 ? 'Correct! ' : `It was ${answer}. `) +
         `+${pts} point${pts === 1 ? '' : 's'}`;
+      saveToSheet(wikidata, pts)
+        .then(r => { if (r && !r.ok) feedback.textContent += ` (not saved: ${r.error})`; })
+        .catch(() => { feedback.textContent += ' (not saved to sheet)'; });
     });
     result.append(guess, feedback);
 
