@@ -1,0 +1,4 @@
+data/cache/
+data_run.log
+.DS_Store
+__pycache__/

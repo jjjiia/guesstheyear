@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Year</title>
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --fg: #000000;
+    --muted: #000000;
+    --btn: #ffffff;
+    --btn-border: #000000;
+    --btn-hover: #efeae0;
+    --accent: #000000;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 16px 16px 64px;
+  }
+  h1 {
+    margin: 0 0 16px;
+    font-size: 2rem;
+    letter-spacing: -0.02em;
+  }
+  section { margin-bottom: 40px; }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    background: var(--btn);
+    border: 1px solid var(--btn-border);
+    border-radius: 0;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--btn-hover); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.selected { background: #000; color: #fff; }
+  .score { position: fixed; top: 16px; right: 16px; border: 1px solid #000; background: #fff; padding: 8px 16px; font-weight: 600; }
+  @media (max-width: 1100px) { main { padding-top: 64px; } } /* keep score box clear of buttons */
+  #result .guess { display: flex; gap: 8px; margin: 0 0 8px; }
+  #result select { font: inherit; color: #000; background: #fff; border: 1px solid #000; border-radius: 0; padding: 8px; }
+  #result button:disabled, #result select:disabled { opacity: 0.5; cursor: default; }
+  #result .feedback { margin: 0 0 16px; font-weight: 600; min-height: 1.4em; }
+  #result { border: 1px solid #000; background: #fff; padding: 20px; }
+  #result[hidden] { display: none; }
+  #result h3 { margin: 0 0 16px; font-size: 1.5rem; }
+  #result .date { margin: 0 0 16px; }
+  #result dl { margin: 0 0 16px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+  #result dt { font-weight: 600; }
+  #result dd { margin: 0; }
+  #result .reveal { border: 0; padding: 0; background: none; text-decoration: underline; cursor: pointer; }
+  #result .reveal:hover { background: none; }
+  #result .links a { color: #000; margin-right: 16px; }
+  #result .pool { margin: 16px 0 0; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<div class="score">Score: <span id="score">0</span></div>
+<main>
+  <h1>Guess the Year</h1>
+
+  <section>
+    <h2>Pick a genre</h2>
+    <div class="buttons" id="genres">
+      <button data-genre="drama film">Drama</button>
+      <button data-genre="comedy film">Comedy</button>
+      <button data-genre="horror film">Horror</button>
+      <button data-genre="action film">Action</button>
+      <button data-genre="thriller film">Thriller</button>
+      <button data-genre="science fiction film">Sci-Fi</button>
+      <button data-genre="crime film">Crime</button>
+      <button data-genre="comedy drama">Comedy Drama</button>
+      <button data-genre="romance film">Romance</button>
+      <button data-genre="fantasy film">Fantasy</button>
+      <button data-genre="adventure film">Adventure</button>
+      <button data-genre="romantic comedy|romantic comedy film">Romantic Comedy</button>
+      <button data-genre="mystery film">Mystery</button>
+      <button data-genre="biographical film">Biography</button>
+      <button data-genre="musical film">Musical</button>
+      <button data-genre="teen film">Teen</button>
+      <button data-genre="slasher film">Slasher</button>
+      <button data-genre="war film">War</button>
+      <button data-genre="Western film">Western</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Or</h2>
+    <button id="play">Just play</button>
+  </section>
+
+  <section id="result" hidden aria-live="polite"></section>
+</main>
+<script src="data/movies.js"></script>
+<script>
+(() => {
+  // Each movie: [title, date, directors, cast, genres, imdb_id, wikidata_id]
+  const MOVIES = window.MOVIES || [];
+  const split = s => (s ? s.split('|') : []);
+  const result = document.getElementById('result');
+
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+
+  function filterFor(btn) {
+    if (btn.dataset.genre) {
+      const wanted = new Set(btn.dataset.genre.split('|'));
+      return MOVIES.filter(m => split(m[4]).some(g => wanted.has(g)));
+    }
+    return MOVIES;
+  }
+
+  function formatDate(s) {
+    const parts = s.split('-');
+    if (parts.length === 1) return s;
+    const d = new Date(Date.UTC(+parts[0], +parts[1] - 1, +(parts[2] || 1)));
+    const opts = { year: 'numeric', month: 'long', timeZone: 'UTC' };
+    if (parts.length === 3) opts.day = 'numeric';
+    return d.toLocaleDateString('en-US', opts);
+  }
+
+  function el(tag, text, attrs = {}) {
+    const e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    Object.assign(e, attrs);
+    return e;
+  }
+
+  const YEAR_MIN = 1960, YEAR_MAX = 2028;
+  let score = 0;
+  const scoreEl = document.getElementById('score');
+
+  function show(m, poolSize) {
+    const [title, date, directors, cast, genres, imdb, wikidata] = m;
+    result.replaceChildren();
+    result.append(el('h3', title));
+
+    const dl = el('dl');
+    const row = (label, value) => {
+      if (!value) return;
+      const dd = el('dd');
+      const reveal = el('button', 'show', { type: 'button', className: 'reveal' });
+      reveal.addEventListener('click', () => dd.replaceChildren(value));
+      dd.append(reveal);
+      dl.append(el('dt', label), dd);
+    };
+    row('Director', split(directors).join(', '));
+    row('Starring', split(cast).join(', '));
+    row('Genre', split(genres).join(', '));
+    if (dl.children.length) result.append(dl);
+
+    // Year guess
+    const answer = +date.slice(0, 4);
+    const guess = el('form', null, { className: 'guess' });
+    const select = el('select', null, { ariaLabel: 'Release year' });
+    select.append(el('option', 'Pick a year', { value: '' }));
+    for (let y = YEAR_MAX; y >= YEAR_MIN; y--) select.append(el('option', String(y), { value: String(y) }));
+    const submit = el('button', 'Submit', { type: 'submit' });
+    const feedback = el('p', null, { className: 'feedback' });
+    guess.append(select, submit);
+    guess.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!select.value) return;
+      const diff = Math.abs(+select.value - answer);
+      const pts = diff === 0 ? 3 : diff <= 5 ? 2 : diff <= 10 ? 1 : 0;
+      score += pts;
+      scoreEl.textContent = score;
+      select.disabled = submit.disabled = true;
+      feedback.textContent = (diff === 0 ? 'Correct! ' : `It was ${answer}. `) +
+        `+${pts} point${pts === 1 ? '' : 's'}`;
+    });
+    result.append(guess, feedback);
+
+    const links = el('p', null, { className: 'links' });
+    if (imdb) links.append(el('a', 'IMDb', { href: `https://www.imdb.com/title/${imdb}/`, target: '_blank', rel: 'noopener' }));
+    links.append(el('a', 'Wikidata', { href: `https://www.wikidata.org/wiki/${wikidata}`, target: '_blank', rel: 'noopener' }));
+    result.append(links);
+    result.hidden = false;
+  }
+
+  document.querySelectorAll('main button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('main button.selected').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      const pool = filterFor(btn);
+      if (!pool.length) {
+        result.replaceChildren(el('p', MOVIES.length ? 'No movies found.' : 'Movie data did not load (data/movies.js).'));
+        result.hidden = false;
+        return;
+      }
+      show(pick(pool), pool.length);
+    });
+  });
+})();
+</script>
+</body>
+</html>
