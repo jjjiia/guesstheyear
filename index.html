@@ -40,8 +40,9 @@
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.03em;
+    white-space: nowrap;
   }
-  .years { margin: -8px 0 16px; font-size: 0.8rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; }
+  .years { margin: -8px 0 8px; font-size: 0.8rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; }
   .rules { margin: -8px 0 24px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
   section { margin-bottom: 40px; }
   section.just-play { margin-top: -24px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
@@ -99,7 +100,7 @@
 </head>
 <body>
 <main>
-  <div class="score">Score: <span id="score">0 / 0</span> · <span class="progress" id="progress">Loading…</span></div>
+  <div class="score">Score: <span id="score">0 out of possible 0</span> · <span class="progress" id="progress">Loading…</span></div>
   <h1>GUESS THE YEAR</h1>
   <p class="years" id="years"></p>
   <p class="rules">3 points for the exact year, 2 if off by one year, 1 within 5 years.</p>
@@ -146,6 +147,21 @@
   const TODAY = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const MOVIES = (window.MOVIES || []).filter(m => m[1] && m[1] <= TODAY);
   const split = s => (s ? s.split('|') : []);
+
+  // On mobile, scale the title so it fills the full width of the page.
+  const h1 = document.querySelector('h1');
+  const fitTitle = () => {
+    h1.style.fontSize = '';
+    if (!window.matchMedia('(max-width: 600px)').matches) return;
+    const base = parseFloat(getComputedStyle(h1).fontSize);
+    const range = document.createRange();
+    range.selectNodeContents(h1);
+    const textWidth = range.getBoundingClientRect().width;
+    if (textWidth) h1.style.fontSize = `${Math.floor(base * h1.clientWidth / textWidth * 100) / 100}px`;
+  };
+  fitTitle();
+  window.addEventListener('resize', fitTitle);
+  if (document.fonts) document.fonts.ready.then(fitTitle);
   if (MOVIES.length) {
     const minYear = MOVIES.reduce((a, m) => Math.min(a, parseInt(m[1], 10) || a), Infinity);
     document.getElementById('years').textContent = `${minYear}—today, ${formatDate(TODAY)}`;
@@ -181,7 +197,7 @@
   const YEAR_MIN = 1960, YEAR_MAX = now.getFullYear();
   let score = 0, possible = 0; // possible = 3 points per guess made
   const scoreEl = document.getElementById('score');
-  const renderScore = () => { scoreEl.textContent = `${score.toLocaleString()} / ${possible.toLocaleString()}`; };
+  const renderScore = () => { scoreEl.textContent = `${score.toLocaleString()} out of possible ${possible.toLocaleString()}`; };
 
   // Google Sheet web app (see google_apps_script.gs). Leave '' to play without saving.
   const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwVHfeWF3tSsyWnMtvvFvC5qRwvqymg8VQsdEcxBthkA_qZ3ry37Xa4_Ejn-hj7Hvq4/exec';
@@ -192,8 +208,7 @@
   let playedExtra = 0; // fallback when the sheet doesn't return ids (old script version)
   const renderProgress = () => {
     const n = playedIds.size + playedExtra, total = MOVIES.length;
-    const pct = total ? (100 * n / total) : 0;
-    progressEl.textContent = `${n.toLocaleString()} / ${total.toLocaleString()} played (${pct < 1 && n ? pct.toFixed(2) : pct.toFixed(1)}%)`;
+    progressEl.textContent = `${n.toLocaleString()} / ${total.toLocaleString()} played`;
   };
 
   if (SHEET_URL) {
